@@ -533,3 +533,10 @@
     - Contorno: `python3 -m pip install ...` usa o interpretador do venv diretamente (`sys.executable`), ignorando o shebang do script `/bin/pip` — resolve sem precisar consertar o venv em si
     - Efeito colateral verificado (não uma regressão): o venv `total-recall-codex-py312` já tinha uma cópia própria do pacote `total-recall` instalada (usada nos testes do repo `total-recall-codex`, que fazem `import total_recall`) — a reinstalação acidental só atualizou essa cópia pro código atual deste repo, sem quebrar `total-recall-codex --help` nem os imports
     - **Onde**: nenhum código do projeto alterado — registrado aqui pra não repetir o diagnóstico do zero numa próxima sessão que precise reinstalar nesse venv específico
+
+## 2026-11-10 — Resiliência de Hooks no Claude Code e Auto-compact Desativado
+1. **Comportamento com `autoCompactEnabled: false`**:
+   - Mesmo com o auto-compact automático desligado nas configurações do Claude Code (`~/.claude/settings.json`), o hook `PreCompact` intercepta perfeitamente a execução de comandos manuais `/compact`.
+   - Isso garante que a memória seja indexada milissegundos antes do descarte do contexto ativo.
+2. **Caminho absoluto no `$PATH` dos hooks**:
+   - Para máxima resiliência contra ambientes com subshells minimalistas sem o `$PATH` do usuário expandido, padronizou-se o uso do path absoluto `/Users/criacao/.local/bin/total-recall index --subagents` nos hooks `SessionStart` e `PreCompact`.
