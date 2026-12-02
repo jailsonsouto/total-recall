@@ -31,10 +31,11 @@ class DiscoveredFile:
     parent_session_id: Optional[str]
     status: str  # 'new', 'changed', 'changed_nonmonotonic', 'unchanged'
     project_dir: str
+    file_mtime: float = 0.0
 
 
 class SessionDiscovery:
-    """Descobre sessões JSONL e detecta mudanças via hash."""
+    """Descobre sessões JSONL e detecta mudanças via fast-path (size, mtime) + SHA-256."""
 
     def __init__(self, sessions_root: Optional[Path] = None,
                  db: Optional[Database] = None,
@@ -48,11 +49,51 @@ class SessionDiscovery:
         if not self.sessions_root.exists():
             return []
 
+        known: dict[str, tuple[str, int, float]] = {}
+        if self.db:
+            with self.db.connection() as conn:
+                for row in conn.execute(
+                    "SELECT file_path, file_hash, file_size, file_mtime FROM sessions"
+                ):
+                    known[row[0]] = (row[1], row[2] or 0, row[3] or 0.0)
+
         files = []
+        mtime_refresh: list[tuple[float, str]] = []
+
         for jsonl_path in sorted(self.sessions_root.rglob("*.jsonl")):
+            # Ignora logs internos de workflows (não são transcripts de conversa)
+            if jsonl_path.name == "journal.jsonl":
+                continue
+
             is_subagent = "subagent" in str(jsonl_path)
 
             if is_subagent and not self.include_subagents:
+                continue
+
+            try:
+                st = jsonl_path.stat()
+            except OSError:
+                continue
+
+            file_size = st.st_size
+            file_mtime = st.st_mtime
+            path_str = str(jsonl_path)
+            parent_sid = self._detect_parent_session(jsonl_path)
+            project_dir = self._get_project_dir(jsonl_path)
+
+            prev = known.get(path_str)
+            if prev is not None and prev[2] and prev[1] == file_size and prev[2] == file_mtime:
+                # Fast-path: tamanho e mtime idênticos ao banco — pula SHA-256 e scan
+                files.append(DiscoveredFile(
+                    path=jsonl_path,
+                    file_hash=prev[0],
+                    file_size=file_size,
+                    file_mtime=file_mtime,
+                    is_subagent=is_subagent,
+                    parent_session_id=parent_sid,
+                    status="unchanged",
+                    project_dir=project_dir,
+                ))
                 continue
 
             if is_subagent:
@@ -62,20 +103,33 @@ class SessionDiscovery:
             else:
                 file_hash = self._compute_file_hash(jsonl_path)
 
-            parent_sid = self._detect_parent_session(jsonl_path)
-            file_size = jsonl_path.stat().st_size
-            project_dir = self._get_project_dir(jsonl_path)
-            status = self._check_status(str(jsonl_path), file_hash, file_size)
+            if prev is None:
+                status = "new"
+            elif prev[0] == file_hash:
+                status = "unchanged"
+                mtime_refresh.append((file_mtime, path_str))
+            elif file_size > prev[1]:
+                status = "changed"
+            else:
+                status = "changed_nonmonotonic"
 
             files.append(DiscoveredFile(
                 path=jsonl_path,
                 file_hash=file_hash,
                 file_size=file_size,
+                file_mtime=file_mtime,
                 is_subagent=is_subagent,
                 parent_session_id=parent_sid,
                 status=status,
                 project_dir=project_dir,
             ))
+
+        if mtime_refresh and self.db and not self.db.read_only:
+            with self.db.transaction() as conn:
+                conn.executemany(
+                    "UPDATE sessions SET file_mtime = ? WHERE file_path = ?",
+                    mtime_refresh,
+                )
 
         return files
 

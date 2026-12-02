@@ -52,7 +52,7 @@ class Indexer:
             )
             run_id = cursor.lastrowid
 
-        # Descobre arquivos
+        # Descobre arquivos (uma única varredura)
         if full:
             # Full: limpa tudo, recria vec table (pode ter mudado dimensão)
             with self.db.transaction() as conn:
@@ -61,11 +61,15 @@ class Indexer:
                 conn.execute("DELETE FROM sessions")
                 conn.execute("DELETE FROM embedding_cache")
             self.db.recreate_vec_table()
-            files = self.discovery.discover()
+            all_discovered = self.discovery.discover()
+            files = all_discovered
         else:
-            files = self.discovery.get_changed_files()
+            all_discovered = self.discovery.discover()
+            files = [
+                f for f in all_discovered
+                if f.status in ("new", "changed", "changed_nonmonotonic")
+            ]
 
-        all_discovered = self.discovery.discover()
         report["files_scanned"] = len(all_discovered)
 
         import sys
@@ -183,16 +187,17 @@ class Indexer:
                 "INSERT OR REPLACE INTO sessions "
                 "(session_id, project_path, project_label, title, "
                 " started_at, ended_at, user_messages, asst_messages, "
-                " file_path, file_hash, file_size, is_subagent, "
+                " file_path, file_hash, file_size, file_mtime, is_subagent, "
                 " parent_session_id, indexed_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [session_info.session_id, session_info.project_path,
                  session_info.project_label, session_info.title,
                  session_info.started_at.isoformat() if session_info.started_at else None,
                  session_info.ended_at.isoformat() if session_info.ended_at else None,
                  session_info.user_messages, session_info.asst_messages,
                  str(discovered.path), discovered.file_hash,
-                 session_info.file_size, session_info.is_subagent,
+                 session_info.file_size, discovered.file_mtime,
+                 session_info.is_subagent,
                  session_info.parent_session_id,
                  datetime.now().isoformat()],
             )

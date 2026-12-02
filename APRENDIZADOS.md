@@ -540,3 +540,13 @@
    - Isso garante que a memória seja indexada milissegundos antes do descarte do contexto ativo.
 2. **Caminho absoluto no `$PATH` dos hooks**:
    - Para máxima resiliência contra ambientes com subshells minimalistas sem o `$PATH` do usuário expandido, padronizou-se o uso do path absoluto `/Users/criacao/.local/bin/total-recall index --subagents` nos hooks `SessionStart` e `PreCompact`.
+
+## 2026-12-02 — Fast-Path `(file_size, file_mtime)`, Filtro de `journal.jsonl` e Eliminação do Duplo `discover()`
+1. **Latência do `SessionStart` reduzida de 9,17 s para ~0,45 s (17–21× mais rápido)**:
+   - `Indexer.index()` chamava `get_changed_files()` (que executava `discover()`) e em seguida chamava `discover()` novamente, lendo e calculando SHA-256 de 391 arquivos duas vezes seguidas.
+   - `SessionDiscovery.discover()` agora carrega `(file_hash, file_size, file_mtime)` em uma única query SQL e aplica fast-path via `stat()`, pulando SHA-256 e parsing JSON quando `(file_size, file_mtime)` coincidem com o banco (migração idempotente `ALTER TABLE sessions ADD COLUMN file_mtime REAL DEFAULT 0`).
+2. **Eliminação de 5 reprocessamentos falsos (`journal.jsonl`)**:
+   - Arquivos `subagents/workflows/wf_*/journal.jsonl` são logs internos de orquestração (0 chunks) que colidiam na PK `session_id = "journal"`, causando reindexação eterna em toda execução.
+   - `SessionDiscovery` passa a ignorar exclusivamente `jsonl_path.name == "journal.jsonl"`, preservando integralmente os transcripts `agent-*.jsonl` dentro de `subagents/workflows/`.
+3. **Instalação editable no venv**:
+   - `/Users/criacao/.venvs/total-recall-py312` foi reinstalado com `pip install --no-deps -e /Users/criacao/Desktop/Projetos-IA/total-recall` para que os hooks do Claude Code sempre executem o código versionado do repositório.
