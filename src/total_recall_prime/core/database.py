@@ -1,85 +1,72 @@
 """
-database.py — Conexão e schema SQLite do Total Recall
-======================================================
+core/database.py — Schema SQLite Canônico V2 Multiplataforma
+============================================================
 
-Arquivo único SQLite (WAL mode) com:
-  - sessions: metadados de cada sessão indexada
-  - chunks + chunks_vec + chunks_fts: conteúdo indexado
-  - embedding_cache: evita recomputar embeddings
-  - indexing_runs: log de execuções do indexador
+Garantias de engenharia:
+1. URI RFC 3986 (`sqlite_ro_uri`) em modo read_only (compatível com Windows `C:\\...`, macOS e Linux).
+2. `PRAGMA busy_timeout = 60000`, `WAL`, `foreign_keys = ON`.
+3. Trigger `trg_chunks_after_delete`: qualquer remoção em `chunks` limpa atomicamente
+   `chunks_fts`, `chunks_vec` e `chunk_entities` — zero órfãos garantido a nível de banco.
+4. Schema idêntico nos 3 stores (`claude-code.db`, `codex.db`, `antigravity.db`).
 """
 
 import sqlite3
 import struct
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Generator, Optional
 
 import sqlite_vec
 
-from .config import DB_PATH, EMBEDDING_DIMENSIONS
+from ..platform.paths import sqlite_ro_uri
+from .config import EMBEDDING_DIMENSIONS
+
+SCHEMA_VERSION = "2"
 
 
 def serialize_vector(vector: list[float]) -> bytes:
-    """Converte lista de floats em bytes (4 bytes por float32)."""
+    """Converte lista de floats em bytes float32 little-endian."""
     return struct.pack(f"{len(vector)}f", *vector)
 
 
 def deserialize_vector(blob: bytes) -> list[float]:
-    """Converte bytes de volta para lista de floats."""
+    """Converte blob float32 de volta para lista de floats."""
     n = len(blob) // 4
     return list(struct.unpack(f"{n}f", blob))
 
 
 class Database:
-    """
-    Gerenciador do banco SQLite com sqlite-vec + FTS5.
+    """Gerenciador do banco SQLite Canônico V2 com sqlite-vec + FTS5 + Graph Lite."""
 
-    Uso:
-        db = Database()
-        with db.connection() as conn:
-            conn.execute("SELECT ...")
-        with db.transaction() as conn:
-            conn.execute("INSERT ...")  # atômico
-    """
-
-    def __init__(self, db_path: Optional[Path] = None, read_only: bool = False):
-        self.db_path = db_path or DB_PATH
+    def __init__(self, db_path: Path, read_only: bool = False):
+        self.db_path = Path(db_path)
         self.read_only = read_only
         if self.read_only:
-            # Banco de outro projeto (busca cruzada) — nunca cria diretório
-            # nem toca schema aqui. Só lê.
             if not self.db_path.exists():
-                raise FileNotFoundError(
-                    f"Banco read-only não encontrado: {self.db_path}"
-                )
+                raise FileNotFoundError(f"Banco read-only não encontrado: {self.db_path}")
         else:
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
             self._init_db()
 
     def _get_connection(self) -> sqlite3.Connection:
         if self.read_only:
-            # uri=True + mode=ro: garante a nível de driver que escrita é
-            # impossível nesta conexão, não só por convenção do código.
-            conn = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True)
+            conn = sqlite3.connect(sqlite_ro_uri(self.db_path), uri=True, timeout=30.0)
         else:
-            # timeout alto: writers concorrentes (ex.: hooks SessionStart de
-            # duas sessões abrindo perto uma da outra) esperam a transação em
-            # andamento em vez de falhar com "database is locked" — o default
-            # do sqlite3 (5s) é curto demais quando a transação inclui
-            # chamadas de embedding (Ollama)
             conn = sqlite3.connect(str(self.db_path), timeout=60.0)
+
         conn.row_factory = sqlite3.Row
         conn.enable_load_extension(True)
         sqlite_vec.load(conn)
         conn.enable_load_extension(False)
+
         if not self.read_only:
             conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA synchronous = NORMAL")
             conn.execute("PRAGMA foreign_keys = ON")
         return conn
 
     @contextmanager
-    def connection(self):
+    def connection(self) -> Generator[sqlite3.Connection, None, None]:
         conn = self._get_connection()
         try:
             yield conn
@@ -87,11 +74,9 @@ class Database:
             conn.close()
 
     @contextmanager
-    def transaction(self):
+    def transaction(self) -> Generator[sqlite3.Connection, None, None]:
         if self.read_only:
-            raise RuntimeError(
-                f"Banco {self.db_path} aberto em modo read-only — escrita bloqueada."
-            )
+            raise RuntimeError(f"Banco {self.db_path} aberto em modo read-only — escrita bloqueada.")
         conn = self._get_connection()
         try:
             yield conn
@@ -102,14 +87,24 @@ class Database:
         finally:
             conn.close()
 
-    def _init_db(self):
+    def _init_db(self) -> None:
         with self.transaction() as conn:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS schema_meta (
+                    key   TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+            """)
+            conn.execute(
+                "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', ?)",
+                [SCHEMA_VERSION],
+            )
 
-            # ── SESSIONS ────────────────────────────────────────
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS sessions (
                     session_id        TEXT PRIMARY KEY,
-                    project_path      TEXT NOT NULL,
+                    harness           TEXT NOT NULL DEFAULT 'claude-code',
+                    project_path      TEXT NOT NULL DEFAULT '',
                     project_label     TEXT,
                     title             TEXT,
                     started_at        TIMESTAMP,
@@ -117,7 +112,7 @@ class Database:
                     user_messages     INTEGER DEFAULT 0,
                     asst_messages     INTEGER DEFAULT 0,
                     file_path         TEXT NOT NULL UNIQUE,
-                    file_hash         TEXT NOT NULL,
+                    file_hash         TEXT NOT NULL DEFAULT '',
                     file_size         INTEGER DEFAULT 0,
                     file_mtime        REAL DEFAULT 0,
                     is_subagent       BOOLEAN DEFAULT FALSE,
@@ -125,22 +120,12 @@ class Database:
                     indexed_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
-            # Migração idempotente para bancos criados antes de file_mtime
-            cols = {
-                r[1] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()
-            }
-            if "file_mtime" not in cols:
-                conn.execute("ALTER TABLE sessions ADD COLUMN file_mtime REAL DEFAULT 0")
-            conn.execute("""
-                CREATE INDEX IF NOT EXISTS idx_sessions_started
-                ON sessions(started_at)
-            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_sessions_started ON sessions(started_at)")
 
-            # ── CHUNKS ──────────────────────────────────────────
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS chunks (
                     id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id    TEXT NOT NULL REFERENCES sessions(session_id),
+                    session_id    TEXT NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
                     role          TEXT NOT NULL,
                     content       TEXT NOT NULL,
                     timestamp     TIMESTAMP,
@@ -148,29 +133,24 @@ class Database:
                     line_start    INTEGER,
                     line_end      INTEGER,
                     has_embedding BOOLEAN DEFAULT TRUE,
-                    embed_model   TEXT,
-                    metadata      TEXT,
+                    embed_model   TEXT DEFAULT '',
+                    metadata      TEXT DEFAULT '{}',
                     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
-            conn.execute("""
-                CREATE INDEX IF NOT EXISTS idx_chunks_session
-                ON chunks(session_id)
-            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_chunks_session ON chunks(session_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_chunks_timestamp ON chunks(timestamp)")
 
-            # ── CHUNKS_VEC (sqlite-vec) ─────────────────────────
             conn.execute(f"""
                 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_vec
                 USING vec0(embedding float[{EMBEDDING_DIMENSIONS}])
             """)
 
-            # ── CHUNKS_FTS (FTS5) ───────────────────────────────
             conn.execute("""
                 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
                 USING fts5(content, session_id, role)
             """)
 
-            # ── EMBEDDING CACHE ─────────────────────────────────
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS embedding_cache (
                     text_hash   TEXT PRIMARY KEY,
@@ -180,7 +160,23 @@ class Database:
                 )
             """)
 
-            # ── INDEXING RUNS ───────────────────────────────────
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS entities (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name        TEXT NOT NULL UNIQUE,
+                    type        TEXT DEFAULT 'tech'
+                )
+            """)
+
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS chunk_entities (
+                    chunk_id    INTEGER NOT NULL REFERENCES chunks(id) ON DELETE CASCADE,
+                    entity_id   INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+                    PRIMARY KEY (chunk_id, entity_id)
+                )
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_chunk_entities_entity ON chunk_entities(entity_id)")
+
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS indexing_runs (
                     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -189,12 +185,21 @@ class Database:
                     files_scanned   INTEGER DEFAULT 0,
                     files_indexed   INTEGER DEFAULT 0,
                     chunks_created  INTEGER DEFAULT 0,
-                    errors          TEXT
+                    errors          TEXT DEFAULT '[]'
                 )
             """)
 
-    def recreate_vec_table(self):
-        """Recria chunks_vec com a dimensão atual (para migração de modelo)."""
+            conn.execute("DROP TRIGGER IF EXISTS trg_chunks_after_delete")
+            conn.execute("""
+                CREATE TRIGGER trg_chunks_after_delete
+                AFTER DELETE ON chunks
+                BEGIN
+                    DELETE FROM chunks_fts WHERE rowid = OLD.id;
+                    DELETE FROM chunks_vec WHERE rowid = OLD.id;
+                END
+            """)
+
+    def recreate_vec_table(self) -> None:
         with self.transaction() as conn:
             conn.execute("DROP TABLE IF EXISTS chunks_vec")
             conn.execute(f"""
