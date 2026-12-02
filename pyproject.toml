@@ -1,8 +1,8 @@
 [project]
-name = "total-recall"
-version = "0.1.0"
-description = "Memória pesquisável para sessões do Claude Code — indexa todos os transcripts JSONL"
-requires-python = ">=3.9"
+name = "total-recall-prime"
+version = "2.0.0"
+description = "Total Recall Prime — Memória semântica e lexical unificada multiplataforma (macOS, Linux, Windows 11) para Claude Code, Codex e Antigravity"
+requires-python = ">=3.10"
 dependencies = [
     "sqlite-vec>=0.1.6",
     "ollama>=0.4.0",
@@ -15,7 +15,8 @@ openai = ["openai>=1.0.0"]
 dev = ["pytest>=8.0.0"]
 
 [project.scripts]
-total-recall = "total_recall.cli:main"
+total-recall-prime = "total_recall_prime.cli:main"
+trp = "total_recall_prime.cli:main"
 
 [build-system]
 requires = ["setuptools>=68.0"]
