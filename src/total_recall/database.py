@@ -119,11 +119,18 @@ class Database:
                     file_path         TEXT NOT NULL UNIQUE,
                     file_hash         TEXT NOT NULL,
                     file_size         INTEGER DEFAULT 0,
+                    file_mtime        REAL DEFAULT 0,
                     is_subagent       BOOLEAN DEFAULT FALSE,
                     parent_session_id TEXT,
                     indexed_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
+            # Migração idempotente para bancos criados antes de file_mtime
+            cols = {
+                r[1] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()
+            }
+            if "file_mtime" not in cols:
+                conn.execute("ALTER TABLE sessions ADD COLUMN file_mtime REAL DEFAULT 0")
             conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_sessions_started
                 ON sessions(started_at)
