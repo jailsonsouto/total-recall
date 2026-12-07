@@ -113,6 +113,14 @@ def relative_percent(score: float, top_score: float) -> int:
     return round(min(1.0, score / top_score) * 100)
 
 
+_MD_PROTECTED_RE = re.compile(
+    r"```[\s\S]*?```"
+    r"|\*\*`[^`\n]+`\*\*"
+    r"|https?://[^\s)\]>\"'`]+"
+    r"|`[^`\n]+`"
+)
+
+
 def highlight_text(text: str, terms: list[str], mode: str = "ansi") -> str:
     if not terms or not text:
         return text
@@ -123,7 +131,29 @@ def highlight_text(text: str, terms: list[str], mode: str = "ansi") -> str:
     if mode == "ansi":
         return pattern.sub(lambda m: f"{_ANSI_YELLOW}{m.group()}{_ANSI_RESET}", text)
     if mode == "markdown":
-        return pattern.sub(lambda m: f"**`{m.group()}`**", text)
+        out: list[str] = []
+        last_end = 0
+        for seg in _MD_PROTECTED_RE.finditer(text):
+            start, end = seg.span()
+            if start > last_end:
+                plain = text[last_end:start]
+                out.append(pattern.sub(lambda m: f"**`{m.group()}`**", plain))
+            token = seg.group(0)
+            if token.startswith("```") or token.startswith("**`") or token.startswith(("http://", "https://")):
+                out.append(token)
+            elif token.startswith("`") and token.endswith("`"):
+                inner = token[1:-1]
+                if pattern.search(inner):
+                    out.append(f"**{token}**")
+                else:
+                    out.append(token)
+            else:
+                out.append(token)
+            last_end = end
+        if last_end < len(text):
+            plain = text[last_end:]
+            out.append(pattern.sub(lambda m: f"**`{m.group()}`**", plain))
+        return "".join(out)
     return text
 
 

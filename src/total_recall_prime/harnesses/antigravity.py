@@ -31,6 +31,162 @@ from .base import (
 )
 
 
+_PROJECT_ROOT_MARKERS = {
+    "projetos-ia", "projetos", "workspaces", "repos", "projects", "code",
+}
+
+_GENERIC_SUBDIRS = {
+    "docs", "src", "lib", "app", "tests", "test", "scripts",
+    "openspec", "changes", "specs", "packages", "skills", "skill",
+    "logs", ".system_generated",
+}
+
+_FILE_EXTENSIONS = {
+    ".md", ".py", ".json", ".jsonl", ".ts", ".tsx", ".js", ".jsx",
+    ".sh", ".zsh", ".bash", ".toml", ".yaml", ".yml", ".txt",
+    ".html", ".htm", ".css", ".scss", ".sql", ".xml", ".csv",
+    ".log", ".plist", ".cfg", ".ini", ".env", ".lock", ".pdf",
+    ".png", ".jpg", ".jpeg", ".svg", ".zip", ".tar", ".gz",
+}
+
+_INTERNAL_CONFIG_SEGMENTS = {".gemini", ".agents", ".claude", ".codex"}
+
+
+def _looks_like_filename(segment: str) -> bool:
+    if not segment or segment.startswith("."):
+        return False
+    lower = segment.lower()
+    if any(lower.endswith(ext) for ext in _FILE_EXTENSIONS):
+        return True
+    # Detecta extensões genéricas de arquivo (ex.: .ai, .psd, .indd, .eps) sem confundir com versões (v2.0)
+    return bool(re.search(r"\.[a-z][a-z0-9]{0,5}$", lower))
+
+
+def _is_internal_config_path(raw_path: str) -> bool:
+    norm = raw_path.replace("\\", "/")
+    parts = [p for p in norm.split("/") if p]
+    return any(p in _INTERNAL_CONFIG_SEGMENTS for p in parts)
+
+
+def _project_label_from_path(raw_path: str) -> str:
+    """Deriva o nome do projeto/repositório a partir de um caminho POSIX ou Windows.
+
+    Evita retornar nomes de arquivo (`SKILL.md`, `HANDOFF.md`, `GUIA-USUARIO.md`)
+    ou subpastas genéricas (`docs`, `src`, `openspec`).
+    """
+    if not raw_path or not isinstance(raw_path, str):
+        return ""
+    cleaned = raw_path.strip().strip('"').strip("'").replace("\\", "/").rstrip("/")
+    parts = [p for p in cleaned.split("/") if p and not re.fullmatch(r"[A-Za-z]:", p)]
+    if not parts:
+        return ""
+
+    # 1. Marcador conhecido de diretório raiz de projetos (mais profundo primeiro)
+    for idx in range(len(parts) - 2, -1, -1):
+        if parts[idx].lower() in _PROJECT_ROOT_MARKERS:
+            candidate = parts[idx + 1]
+            if not _looks_like_filename(candidate):
+                return candidate
+
+    # 2. Remove segmento final se for nome de arquivo
+    trimmed = list(parts)
+    if trimmed and _looks_like_filename(trimmed[-1]):
+        trimmed.pop()
+
+    # 3. Remove subpastas genéricas no final enquanto houver diretório pai significativo
+    while len(trimmed) > 1 and trimmed[-1].lower() in _GENERIC_SUBDIRS:
+        trimmed.pop()
+
+    if trimmed:
+        return trimmed[-1]
+    return basename_any_os(cleaned)
+
+
+def _extract_workspace_metadata(entries: list[dict], session_id: str) -> tuple[str, str]:
+    """Extrai (project_path, project_label) das primeiras entradas do transcript."""
+    scan = entries[:60]
+
+    # Prioridade 1: Active Workspaces / Command Working Directory
+    for entry in scan:
+        content = entry.get("content", "")
+        if not isinstance(content, str) or not content:
+            continue
+        m_active = re.search(
+            r"(?:Active Workspaces:\s*\n\s*-\s*|Command Working Directory:\s*)((?:[A-Za-z]:[/\\]|/)[^\s\r\n]+)",
+            content,
+        )
+        if m_active:
+            p = m_active.group(1).strip().strip('"').strip("'")
+            lbl = _project_label_from_path(p)
+            if lbl:
+                return p, lbl
+
+    # Prioridade 2: Mapeamento explícito [URI] -> [CorpusName] (sem casar setas soltas em prosa)
+    for entry in scan:
+        content = entry.get("content", "")
+        if not isinstance(content, str) or not content:
+            continue
+        m_ws = re.search(
+            r"\[((?:[A-Za-z]:[/\\]|/)[^\s\]]+)\]\s*->\s*\[([A-Za-z][A-Za-z0-9._-]{1,63})\]",
+            content,
+        )
+        if m_ws:
+            p = m_ws.group(1).strip()
+            corpus = m_ws.group(2).strip()
+            lbl = _project_label_from_path(p) if _looks_like_filename(corpus) else _project_label_from_path(corpus)
+            if lbl:
+                return p, lbl
+
+    # Prioridade 3 & 4: tool_calls — primeiro diretórios, depois arquivos;
+    # priorizando sempre caminhos fora de ~/.gemini, ~/.agents, ~/.claude, ~/.codex.
+    dir_keys = ("Cwd", "DirectoryPath", "SearchPath")
+    file_keys = ("TargetFile", "AbsolutePath", "Path")
+
+    fallback_dir: Optional[tuple[str, str]] = None
+    fallback_file: Optional[tuple[str, str]] = None
+    first_external_file: Optional[tuple[str, str]] = None
+
+    for entry in scan:
+        tcs = entry.get("tool_calls")
+        if not isinstance(tcs, list):
+            continue
+        for tc in tcs:
+            args = tc.get("args", {}) if isinstance(tc, dict) else {}
+            if not isinstance(args, dict):
+                continue
+            for k in dir_keys:
+                val = args.get(k, "")
+                if isinstance(val, str) and is_absolute_any_os(val):
+                    clean_v = val.strip().strip('"').strip("'")
+                    lbl = _project_label_from_path(clean_v)
+                    if not lbl:
+                        continue
+                    if not _is_internal_config_path(clean_v):
+                        return clean_v, lbl
+                    if fallback_dir is None:
+                        fallback_dir = (clean_v, lbl)
+            for k in file_keys:
+                val = args.get(k, "")
+                if isinstance(val, str) and is_absolute_any_os(val):
+                    clean_v = val.strip().strip('"').strip("'")
+                    lbl = _project_label_from_path(clean_v)
+                    if not lbl:
+                        continue
+                    if not _is_internal_config_path(clean_v):
+                        if first_external_file is None:
+                            first_external_file = (clean_v, lbl)
+                    elif fallback_file is None:
+                        fallback_file = (clean_v, lbl)
+
+    if first_external_file:
+        return first_external_file
+    if fallback_dir:
+        return fallback_dir
+    if fallback_file:
+        return fallback_file
+    return "", session_id[:8]
+
+
 def _clean_user_input(content: str) -> str:
     if not content or not isinstance(content, str):
         return ""
@@ -210,34 +366,7 @@ class AntigravityAdapter:
             if ts:
                 ended_at = ts
 
-        for entry in entries[:35]:
-            content = entry.get("content", "")
-            if isinstance(content, str):
-                # Suporta POSIX (/Users/...) e Windows (C:\Users\... ou C:/Users/...)
-                m_ws = re.search(r"((?:[A-Za-z]:[/\\]|/)[^\s\]]+)\s*->\s*([^\s\]]+)", content)
-                if m_ws:
-                    project_path = m_ws.group(1).strip()
-                    project_label = basename_any_os(m_ws.group(2).strip())
-                    break
-            tcs = entry.get("tool_calls")
-            if isinstance(tcs, list):
-                for tc in tcs:
-                    args = tc.get("args", {}) if isinstance(tc, dict) else {}
-                    if isinstance(args, dict):
-                        for k in ("DirectoryPath", "Cwd", "SearchPath", "TargetFile", "Path"):
-                            val = args.get(k, "")
-                            if isinstance(val, str) and is_absolute_any_os(val):
-                                clean_v = val.strip().strip('"').strip("'")
-                                project_path = clean_v
-                                project_label = basename_any_os(clean_v)
-                                break
-                    if project_label:
-                        break
-            if project_label:
-                break
-
-        if not project_label:
-            project_label = session_id[:8]
+        project_path, project_label = _extract_workspace_metadata(entries, session_id)
 
         turns: list[dict] = []
         current_user_msg: Optional[str] = None
