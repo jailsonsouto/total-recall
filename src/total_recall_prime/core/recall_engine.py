@@ -57,6 +57,7 @@ def recall_cross(
         except Exception:
             shared_vector = None
 
+    by_origin: dict[str, list[SearchResult]] = {}
     all_results: list[SearchResult] = []
     sessions_total = 0
     chunks_total = 0
@@ -73,6 +74,7 @@ def recall_cross(
         )
         for r in ctx.results:
             r.origin = origin
+        by_origin[origin] = list(ctx.results)
         all_results.extend(ctx.results)
         sessions_total += ctx.sessions_searched
         chunks_total += ctx.total_chunks
@@ -84,9 +86,14 @@ def recall_cross(
 
     all_results.sort(key=lambda r: r.score, reverse=True)
 
+    if len(engines) <= 1 or not all_results:
+        final_results = all_results[:limit]
+    else:
+        final_results = _select_diverse_cross_results(by_origin, all_results, limit)
+
     return RecallContext(
         query=query,
-        results=all_results[:limit],
+        results=final_results,
         sessions_searched=sessions_total,
         total_chunks=chunks_total,
         query_info={
@@ -94,6 +101,73 @@ def recall_cross(
             "expansions": merged_expansions,
         },
     )
+
+
+def _select_diverse_cross_results(
+    by_origin: dict[str, list[SearchResult]],
+    all_results: list[SearchResult],
+    limit: int,
+    origin_score_ratio: float = 0.45,
+) -> list[SearchResult]:
+    """Seleção determinística em 3 estágios para buscas federadas multi-origem.
+
+    1. Garantia de representação inter-origem (soft quota): se limit >= nº de origens,
+       toda origem cujo melhor hit tenha score >= 0.45 * global_top_score recebe 1 vaga.
+    2. Teto por sessão: cada par (origin, session_id) ocupa no máximo max_per_session
+       vagas (2 para limit >= 4; 1 para limit <= 3) na passada principal.
+    3. Backfill: se ainda faltarem vagas até limit, completa com os melhores excedentes.
+    """
+    if not all_results or limit <= 0:
+        return []
+
+    global_top = all_results[0].score
+    max_per_session = 2 if limit >= 4 else 1
+
+    selected: list[SearchResult] = []
+    selected_ids: set[int] = set()
+    session_counts: dict[tuple[str, str], int] = {}
+
+    # Estágio 1: garantia de representação inter-origem
+    if len(by_origin) > 1 and limit >= len(by_origin) and global_top > 0:
+        threshold = origin_score_ratio * global_top
+        origin_reps: list[SearchResult] = []
+        for results in by_origin.values():
+            if results:
+                best = max(results, key=lambda r: r.score)
+                if best.score >= threshold:
+                    origin_reps.append(best)
+        origin_reps.sort(key=lambda r: r.score, reverse=True)
+        for rep in origin_reps:
+            if len(selected) >= limit:
+                break
+            key = (rep.origin, rep.session_id)
+            selected.append(rep)
+            selected_ids.add(id(rep))
+            session_counts[key] = session_counts.get(key, 0) + 1
+
+    # Estágio 2: preenchimento por score com teto por sessão
+    for r in all_results:
+        if len(selected) >= limit:
+            break
+        if id(r) in selected_ids:
+            continue
+        key = (r.origin, r.session_id)
+        if session_counts.get(key, 0) < max_per_session:
+            selected.append(r)
+            selected_ids.add(id(r))
+            session_counts[key] = session_counts.get(key, 0) + 1
+
+    # Estágio 3: backfill se não atingiu limit
+    if len(selected) < limit:
+        for r in all_results:
+            if len(selected) >= limit:
+                break
+            if id(r) not in selected_ids:
+                selected.append(r)
+                selected_ids.add(id(r))
+
+    selected.sort(key=lambda r: r.score, reverse=True)
+    return selected
 
 
 class RecallEngine:

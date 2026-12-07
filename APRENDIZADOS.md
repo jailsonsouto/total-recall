@@ -550,3 +550,24 @@
    - `SessionDiscovery` passa a ignorar exclusivamente `jsonl_path.name == "journal.jsonl"`, preservando integralmente os transcripts `agent-*.jsonl` dentro de `subagents/workflows/`.
 3. **Instalação editable no venv**:
    - `/Users/criacao/.venvs/total-recall-py312` foi reinstalado com `pip install --no-deps -e /Users/criacao/Desktop/Projetos-IA/total-recall` para que os hooks do Claude Code sempre executem o código versionado do repositório.
+
+
+## 2026-12-07 — OpenSpec `2026-12-07-cross-diversity-highlight-labels`: Diversidade Cross-Harness, Markdown Seguro e Rótulos de Projeto no Antigravity
+
+69. **Graph Boost assimétrico + ausência de teto por sessão em `recall_cross()` fazia 1 sessão monopolizar até 6/8 vagas no `--source all`**
+    - Na busca real `total-recall search "qwen3-embedding:4b" --source all --format pointers --limit 8`, 5/8 resultados vinham de uma única sessão do Codex (`019d224a`), 3/8 de uma única sessão do Antigravity (`81c6a0a4`) e `0/8` do `claude-code` (cujos chunks migrados não tinham `chunk_entities` populados). Na query `"NUXEO Extensão Adobe"`, `6/6` vinham de apenas 2 sessões do Antigravity.
+    - Fix: `_select_diverse_cross_results()` em `core/recall_engine.py` com seleção determinística em 3 estágios: (1) garantia de representação inter-origem para toda origem com `best.score >= 0.45 * global_top_score`; (2) teto `max_per_session = 2` por `(origin, session_id)` na passada principal; (3) backfill ordenado por score se ainda faltarem vagas até `limit`.
+    - Resultado empírico (Eval Before vs After com subagente `flash`): todas as 3 queries passaram a trazer **3/3 origens**, o nº de sessões distintas subiu de `2 → 5` (Q1) e `2 → 4` (Q2), e o máximo de hits por sessão caiu de `5 → 2` (Q1), `4 → 2` (Q2) e `3 → 2` (Q3).
+    - **Onde**: `src/total_recall_prime/core/recall_engine.py` (`_select_diverse_cross_results`, `recall_cross`)
+
+70. **Highlighting regex cego em `highlight_text(mode="markdown")` quebrava crases inline e corrompia URLs**
+    - Substituir o termo por `` **`termo`** `` sobre a string inteira gerava `` `**`qwen3-embedding:4b`**` `` dentro de spans de código e `https://ollama.com/library/**`qwen3-embedding:4b`**` dentro de links Markdown.
+    - Fix: tokenizar primeiro com `_MD_PROTECTED_RE` (fenced code blocks, spans `` **`...`** `` já destacados, URLs `https?://...` e código inline `` `...` ``): URLs e blocos já destacados ficam intactos; código inline que contém o termo é envolvido externamente por `**...**`; texto normal mantém `` **`match`** ``.
+    - Resultado empírico: `0` crases quebradas novas e `0` URLs corrompidas novas em Q1/Q2/Q3 (antes: 28 crases quebradas e 2 URLs corrompidas).
+    - **Onde**: `src/total_recall_prime/core/models.py` (`_MD_PROTECTED_RE`, `highlight_text`)
+
+71. **Parser do Antigravity herdava nomes de arquivo (`SKILL.md`, `GUIA-USUARIO.md`, `proposal.md`) como `project_label` e setas soltas em prosa (`->`) como nome de corpus**
+    - 15/130 sessões no `antigravity.db` tinham `project_label` igual a nome de arquivo porque o parser lia `TargetFile`/`Path` na ordem de aparição (frequentemente `read_file` de uma `SKILL.md` logo no início da sessão) e aplicava `basename_any_os()` diretamente.
+    - Armadilhas descobertas durante o reparo em dados reais: (a) incluir `"dev"` nos marcadores de pasta raiz capturava usernames Windows (`C:\Users\dev\Projetos-IA\...`); (b) regex permissiva `path -> token` capturava prosa comum (`-> DSH)*`, `-> Alvo:`); (c) extensões de design como `.ai` precisavam de detecção genérica `\.[a-z][a-z0-9]{0,5}$` (sem confundir com versões como `v2.0`).
+    - Fix: `_project_label_from_path()` + `_extract_workspace_metadata()` priorizando `Active Workspaces` / `Command Working Directory` → `[URI] -> [CorpusName]` estrito → args de diretório externos → args de arquivo externos (sempre subindo para o diretório do projeto). Metadados das sessões existentes no `antigravity.db` foram atualizados sem re-embedar chunks (`15/130 → 0/132` labels com extensão de arquivo).
+    - **Onde**: `src/total_recall_prime/harnesses/antigravity.py`, `openspec/changes/2026-12-07-cross-diversity-highlight-labels/`
