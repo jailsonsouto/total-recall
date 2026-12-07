@@ -33,7 +33,7 @@ By default, search **ONLY Claude Code sessions** (`--source claude-code`). Only 
 | "só codex", "somente codex", "buscar-no-codex" | `--source codex` |
 | "só antigravity", "somente antigravity", "buscar-no-antigravity" | `--source antigravity` |
 
-Strip recognized flags/phrases from `$ARGUMENTS` before using it as the search query.
+Strip recognized flags/phrases and backticks (`` ` ``) from `$ARGUMENTS` before using it as the search query (to avoid zsh command substitution).
 
 ## Instructions
 
