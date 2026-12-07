@@ -64,11 +64,30 @@ No terminal (`total-recall search "termo1 termo2" --format table` ou `trp search
   * **Linux:** `systemd --user` timer a cada 5 min.
   * **Windows 11:** Task Scheduler com `pythonw.exe` oculto (para gerar os templates exatos do seu SO, rode `total-recall service-plan`).
 
-### Comandos de diagnóstico e manutenção
+### Comandos de diagnóstico, busca e manutenção
 ```bash
 total-recall status                         # Visão geral dos 3 stores e arquivos no disco
 total-recall doctor                         # Audita Ollama, triggers e órfãos (chunks == fts == vec)
 total-recall doctor --fix                   # Limpa eventuais órfãos automaticamente
 total-recall backfill-embeddings            # Gera embeddings pendentes sem reindexar do zero
-total-recall backup --output ~/backups --keep 7   # Backup .zip atômico dos 3 stores
+
+# Busca federada com diversidade cross-harness (até 2 hits por sessão + garantia inter-origem)
+total-recall search "qwen3-embedding:4b" --source all --format pointers --limit 8
+total-recall search "NUXEO Extensão Adobe" --source all --format table --limit 6
 ```
+> **Dica de shell (`zsh`):** nunca coloque crases (`` ` ``) dentro de aspas duplas no terminal (ex.: `"qwen3-embedding:4b"` e não `` "**`qwen3-embedding:4b`**" ``), pois o `zsh` tenta executar o conteúdo entre crases como comando.
+
+---
+
+## 5. Rotina de Backup no Google Drive
+
+1. **Backup atômico dos 3 bancos SQLite** (`claude-code.db`, `codex.db`, `antigravity.db`) via SQLite Backup API:
+   ```bash
+   total-recall backup \
+     --output "$HOME/Library/CloudStorage/GoogleDrive-jailsouto@gmail.com/My Drive/Projetos-AI/total-recall-backups" \
+     --keep 5
+   ```
+2. **Backup compactado do código-fonte** (sem `.venv` / caches, com validação `unzip -t`):
+   ```bash
+   ./scripts/backup_otimizado.sh
+   ```

@@ -24,7 +24,7 @@ Por padrão, busca **APENAS nas sessões do Codex** (`--source codex`). Só ativ
 
 ## Execução
 
-1. Remova flags e frases-gatilho de `$ARGUMENTS` antes de passar a query.
+1. Remova flags, frases-gatilho e crases (`` ` ``) de `$ARGUMENTS` antes de passar a query.
 2. Execute a CLI unificada `total-recall`:
 
 ```bash

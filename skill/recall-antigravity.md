@@ -24,7 +24,7 @@ Por padrão, busca **APENAS nas sessões do Antigravity** (`--source antigravity
 
 ## Execução
 
-Remova as flags e frases-gatilho da query e execute a CLI unificada `total-recall`:
+Remova as flags, frases-gatilho e crases (`` ` ``) da query e execute a CLI unificada `total-recall`:
 
 ```bash
 total-recall search "<termo de busca>" --source <antigravity|all|claude-code|codex> --format context --limit 5 [--session <id>] [--clip]

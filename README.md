@@ -46,18 +46,20 @@ Os executáveis `total-recall`, `total-recall-prime` e `trp` apontam para o mesm
 total-recall index --harness all
 total-recall index --harness claude-code
 
-# Busca (CLI padrão busca em todos; nas skills /recall cada ferramenta busca só o próprio espaço)
+# Busca (CLI padrão busca em todos com diversidade cross-harness; nas skills /recall cada ferramenta busca só o próprio espaço)
 total-recall search "sqlite-vec WatchPaths" --source all --format table
+total-recall search "qwen3-embedding:4b" --source all --format pointers --limit 8
 total-recall search "auditoria dano tres safras" --source claude-code --format pointers
-total-recall search "qwen3-embedding:4b" --source codex --clip
+total-recall search "NUXEO Extensão Adobe" --source codex --clip
 
 # Status, Diagnóstico e Manutenção
 total-recall status
 total-recall doctor [--fix]
 total-recall backfill-embeddings --harness all
 
-# Backup atômico (.zip via SQLite Backup API) e Exportação
-total-recall backup --output ~/backups --keep 7
+# Backup atômico dos stores (.zip via SQLite Backup API) e backup do código no Google Drive
+total-recall backup --output "$HOME/Library/CloudStorage/GoogleDrive-jailsouto@gmail.com/My Drive/Projetos-AI/total-recall-backups" --keep 5
+./scripts/backup_otimizado.sh
 total-recall export <session_id>
 
 # Gerar configuração de hooks e agendador para o seu SO (macos | linux | windows)
