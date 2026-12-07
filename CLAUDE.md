@@ -1,4 +1,9 @@
-# Total Recall
+> **AVISO OBRIGATÓRIO AO ABRIR ESTE PROJETO (PENDÊNCIA PRIORITÁRIA):**
+> Antes de iniciar qualquer outra tarefa neste repositório, **avisar o usuário** sobre esta pendência registrada em 07/12/2026:
+> 1. **Atualizar estruturalmente o projeto `total-recall` no Basecamp (`#49822507`)** com uma documentação detalhada de **o que foi feito** e **como foi feita** a unificação/migração das 3 versões legadas (`total-recall`, `total-recall-codex`, `total-recall-antigravity`) para o **Total Recall Prime v2.0** (atual).
+> 2. **Não executar essa estruturação sem confirmar com o usuário primeiro** (registrado para a próxima sessão dedicada).
+
+# Total Recall (v2.0 Prime)
 
 Memória pesquisável para sessões do Claude Code CLI.
 
