@@ -350,15 +350,15 @@ utilizável se os paths mudaram.
 **Alternativa**: migrar sem o banco e reconstruir do zero. Como o banco é
 derivado, não há perda de informação — apenas tempo de processamento.
 
-### Migração de JSONLs com OneDrive/sincronização
+### Migração de JSONLs com sincronização
 
-Se os JSONLs estão sincronizados via OneDrive (como neste setup), o processo
+Se os JSONLs estão em uma pasta sincronizada, o processo
 é simplificado:
 
 ```bash
 # Na máquina de destino, após sincronização dos JSONLs:
 total-recall init
-TOTAL_RECALL_SESSIONS=/caminho/onedrive/.claude/projects total-recall index --full
+TOTAL_RECALL_SESSIONS=/caminho/sincronizado/.claude/projects total-recall index --full
 ```
 
 O `TOTAL_RECALL_SESSIONS` permite apontar para o diretório correto se o

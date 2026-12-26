@@ -1,7 +1,7 @@
 # Relatório de Evals (Before vs After) — `2026-12-07-cross-diversity-highlight-labels`
 
 **Data:** 2026-12-07  
-**Metodologia:** OpenSpec + Evals determinísticos executados por subagentes dedicados de modelo menor (`flash` — `Baseline Eval Runner` e `Post-Fix Eval Runner`), estritamente somente leitura sobre o binário `/Users/criacao/.local/bin/total-recall` e o store `~/.total-recall-prime/stores/antigravity.db`.
+**Metodologia:** OpenSpec + Evals determinísticos executados por subagentes dedicados de modelo menor (`flash` — `Baseline Eval Runner` e `Post-Fix Eval Runner`), estritamente somente leitura sobre o binário `/Users/usuario/.local/bin/total-recall` e o store `~/.total-recall-prime/stores/antigravity.db`.
 
 ---
 
@@ -71,4 +71,4 @@
 
 ## 3. Testes Automatizados
 
-- `pytest /Users/criacao/Desktop/Projetos-IA/total-recall-prime/tests -v`: **30 passed in 0.33s** (23 existentes + 7 novos testes de regressão em `tests/core/test_retrieval_quality.py`).
+- `pytest /Users/usuario/Desktop/Projetos-IA/total-recall-prime/tests -v`: **30 passed in 0.33s** (23 existentes + 7 novos testes de regressão em `tests/core/test_retrieval_quality.py`).

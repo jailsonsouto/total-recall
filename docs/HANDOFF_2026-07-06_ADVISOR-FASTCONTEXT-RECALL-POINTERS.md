@@ -175,11 +175,11 @@ mesmo após editar o código. Investigação revelou:
 
 **Fluxo de deploy correto (documentado para não se perder de novo):**
 ```bash
-rsync -a --delete /Users/criacao/Desktop/Projetos-IA/total-recall/src/ \
-  /Users/criacao/.local/share/total-recall-app/src/
-/Users/criacao/.venvs/total-recall-py312/bin/python -m pip install \
+rsync -a --delete /Users/usuario/Desktop/Projetos-IA/total-recall/src/ \
+  /Users/usuario/.local/share/total-recall-app/src/
+/Users/usuario/.venvs/total-recall-py312/bin/python -m pip install \
   --no-cache-dir --force-reinstall --no-deps \
-  /Users/criacao/.local/share/total-recall-app
+  /Users/usuario/.local/share/total-recall-app
 ```
 Usar sempre `python -m pip` (não o `pip` do PATH do venv, que pode resolver errado) e
 `--no-cache-dir` (o pip cacheia wheels e pode servir uma versão antiga sem isso).
@@ -231,7 +231,7 @@ Resumo dos 3 horizontes (ver o arquivo para os detalhes de cada item):
 
 ## 10. Sidequest paralela: FastContext local via Ollama
 
-Fora do escopo deste repo — vive em `/Users/criacao/Desktop/Projetos-IA/fastcontext-explorer/`
+Fora do escopo deste repo — vive em `/Users/usuario/Desktop/Projetos-IA/fastcontext-explorer/`
 (diretório próprio, não dentro do total-recall — correção explícita do usuário,
 registrada como memória persistente). Resumo do estado: harness funcional, 2 testes
 rodados contra este repo (só leitura), achado sério de alucinação de resposta de tool
@@ -252,7 +252,7 @@ Para quem retomar entender por que o comportamento do assistente muda:
 
 ## 12. Para retomar rapidamente
 
-1. `git -C /Users/criacao/Desktop/Projetos-IA/total-recall log --oneline -5` — confirma
+1. `git -C /Users/usuario/Desktop/Projetos-IA/total-recall log --oneline -5` — confirma
    que os 2 commits desta sessão ainda estão lá e a branch é `vingador-do-sonnet`.
 2. Ler `docs/BACKLOG-PROXIMAS-SESSOES.md` para o próximo passo priorizado (filtro de
    auto-contaminação).

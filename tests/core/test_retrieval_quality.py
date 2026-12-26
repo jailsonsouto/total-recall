@@ -149,16 +149,16 @@ def test_req_md_02_highlight_markdown_preserves_urls_and_existing_bold_code():
 
 def test_req_lbl_01_project_label_from_path_posix_and_windows():
     assert _project_label_from_path(
-        "/Users/criacao/Desktop/Projetos-IA/nuxeo-2027/packages/adobe-cc-connector/HANDOFF.md"
+        "/Users/usuario/Desktop/Projetos-IA/nuxeo-2027/packages/adobe-cc-connector/HANDOFF.md"
     ) == "nuxeo-2027"
     assert _project_label_from_path(
-        "/Users/criacao/Desktop/Projetos-IA/total-recall/docs/GUIA-USUARIO.md"
+        "/Users/usuario/Desktop/Projetos-IA/total-recall/docs/GUIA-USUARIO.md"
     ) == "total-recall"
     assert _project_label_from_path(
         r"C:\Users\dev\Projetos-IA\meu-app\src\main.py"
     ) == "meu-app"
     assert _project_label_from_path(
-        "/Users/criacao/.gemini/config/skills/recall/SKILL.md"
+        "/Users/usuario/.gemini/config/skills/recall/SKILL.md"
     ) == "recall"
 
 
@@ -177,8 +177,8 @@ def test_req_lbl_01_and_02_antigravity_adapter_prefers_project_over_skill_md(tmp
             "created_at": "2026-12-07T10:00:05Z",
             "content": "Lendo a skill recall e o handoff do projeto.",
             "tool_calls": [
-                {"name": "read_file", "args": {"Path": "/Users/criacao/.gemini/config/skills/recall/SKILL.md"}},
-                {"name": "read_file", "args": {"TargetFile": "/Users/criacao/Desktop/Projetos-IA/nuxeo-2027/packages/adobe-cc-connector/HANDOFF.md"}},
+                {"name": "read_file", "args": {"Path": "/Users/usuario/.gemini/config/skills/recall/SKILL.md"}},
+                {"name": "read_file", "args": {"TargetFile": "/Users/usuario/Desktop/Projetos-IA/nuxeo-2027/packages/adobe-cc-connector/HANDOFF.md"}},
             ],
         },
     ]

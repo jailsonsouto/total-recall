@@ -79,7 +79,7 @@ total-recall search "NUXEO Extensão Adobe" --source all --format table --limit 
 
 ---
 
-## 5. Rotina de Backup no Google Drive
+## 5. Rotina de Backup
 
 1. **Backup atômico dos 3 bancos SQLite** (`claude-code.db`, `codex.db`, `antigravity.db`) via SQLite Backup API:
    ```bash

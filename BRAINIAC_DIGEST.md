@@ -2,7 +2,7 @@
 Data: 2026-07-05 (atualizado — sessão Fable 5)
 Modelo: claude-sonnet-4-6 / claude-sonnet-5 (sessão de arrumação)
 
-Projeto: `/Users/criacao/Desktop/Projetos-IA/total-recall`
+Projeto: `/Users/usuario/Desktop/Projetos-IA/total-recall`
 
 ## Sessão 2026-07-05 (Fable 5)
 

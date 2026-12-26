@@ -6,7 +6,7 @@
 ---
 
 ## Gate 1 — Matriz Unitária Cross-OS (macOS, Linux, Windows 11) — ✅ PASS (`23/23` em `0,87s`)
-- `test_sqlite_ro_uri_windows_and_posix`: valida `file:///C:/Users/Jailson%20Souto/...?mode=ro` (RFC 3986) e POSIX.
+- `test_sqlite_ro_uri_windows_and_posix`: valida `file:///C:/Users/Nome%20Sobrenome/...?mode=ro` (RFC 3986) e POSIX.
 - `test_is_absolute_any_os` & `test_basename_any_os`: valida `C:\...`, `D:/...`, UNC `\\NAS\...` e `/Users/...`.
 - `test_derive_claude_project_label_all_os`: valida slugs macOS (`-Users-...`), Linux (`-home-...`) e Windows (`C--Users-...`).
 - `test_automation_plan_for_all_three_operating_systems`: valida `launchd` (macOS), `systemd --user` (Linux) e `Task Scheduler XML` com `pythonw.exe` + `<Hidden>true</Hidden>` (Windows 11).

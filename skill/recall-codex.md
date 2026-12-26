@@ -2,7 +2,7 @@
 name: recall
 description: "Search across past Codex Desktop sessions (or cross-tool via crossover). Triggers: lembra quando, total recall, em qual sessão, o que decidimos sobre, busca nas sessões, recupera o contexto."
 metadata:
-  author: criacao
+  author: usuario
   version: "2.0.0"
 ---
 

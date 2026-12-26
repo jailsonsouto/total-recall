@@ -15,20 +15,20 @@ from total_recall_prime.platform.paths import (
 
 
 def test_sqlite_ro_uri_windows_and_posix():
-    win_uri = sqlite_ro_uri_for_pure_path(r"C:\Users\Jailson Souto\.total-recall\db.sqlite", is_windows=True)
-    assert win_uri == "file:///C:/Users/Jailson%20Souto/.total-recall/db.sqlite?mode=ro"
+    win_uri = sqlite_ro_uri_for_pure_path(r"C:\Users\Nome Sobrenome\.total-recall\db.sqlite", is_windows=True)
+    assert win_uri == "file:///C:/Users/Nome%20Sobrenome/.total-recall/db.sqlite?mode=ro"
 
-    posix_uri = sqlite_ro_uri_for_pure_path("/Users/criacao/.total-recall/db.sqlite", is_windows=False)
-    assert posix_uri == "file:///Users/criacao/.total-recall/db.sqlite?mode=ro"
+    posix_uri = sqlite_ro_uri_for_pure_path("/Users/usuario/.total-recall/db.sqlite", is_windows=False)
+    assert posix_uri == "file:///Users/usuario/.total-recall/db.sqlite?mode=ro"
 
 
 @pytest.mark.parametrize(
     "raw,expected",
     [
-        (r"C:\Users\criacao\Desktop\total-recall", True),
+        (r"C:\Users\usuario\Desktop\total-recall", True),
         ("D:/Projetos/total-recall", True),
         (r"\\NAS\Backups\db.zip", True),
-        ("/Users/criacao/Desktop/total-recall", True),
+        ("/Users/usuario/Desktop/total-recall", True),
         ("/home/dev/app", True),
         ("relative/path/file.py", False),
         ("", False),
@@ -41,9 +41,9 @@ def test_is_absolute_any_os(raw, expected):
 @pytest.mark.parametrize(
     "raw,expected",
     [
-        (r"C:\Users\criacao\Desktop\total-recall-prime\\", "total-recall-prime"),
+        (r"C:\Users\usuario\Desktop\total-recall-prime\\", "total-recall-prime"),
         ("D:/Workspaces/vozes-da-comunidade", "vozes-da-comunidade"),
-        ("/Users/criacao/Desktop/Projetos-IA/total-recall", "total-recall"),
+        ("/Users/usuario/Desktop/Projetos-IA/total-recall", "total-recall"),
         ("/home/ubuntu/meu-repo/", "meu-repo"),
     ],
 )
@@ -54,9 +54,9 @@ def test_basename_any_os(raw, expected):
 @pytest.mark.parametrize(
     "slug,expected",
     [
-        ("-Users-criacao-Desktop-Projetos-IA-AGENTES-CLAUDE", "AGENTES/CLAUDE"),
+        ("-Users-usuario-Desktop-Projetos-IA-AGENTES-CLAUDE", "AGENTES/CLAUDE"),
         ("-home-ubuntu-work-total-recall", "total/recall"),
-        ("C--Users-criacao-Desktop-total-recall", "total/recall"),
+        ("C--Users-usuario-Desktop-total-recall", "total/recall"),
     ],
 )
 def test_derive_claude_project_label_all_os(slug, expected):

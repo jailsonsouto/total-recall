@@ -86,9 +86,9 @@ def derive_claude_project_label(project_dir: str) -> str:
     """Converte slug de pasta do Claude Code em label legível em macOS, Linux e Windows.
 
     Exemplos:
-      macOS:   '-Users-criacao-Desktop-Projetos-IA-total-recall' -> 'IA/total-recall' (ou últimos 2)
+      macOS:   '-Users-usuario-Desktop-Projetos-IA-total-recall' -> 'IA/total-recall' (ou últimos 2)
       Linux:   '-home-user-workspace-meu-app'                    -> 'meu/app'
-      Windows: 'C--Users-criacao-Desktop-total-recall'           -> 'total/recall'
+      Windows: 'C--Users-usuario-Desktop-total-recall'           -> 'total/recall'
     """
     if not project_dir:
         return "unknown"

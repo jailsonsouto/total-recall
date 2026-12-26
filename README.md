@@ -57,7 +57,7 @@ total-recall status
 total-recall doctor [--fix]
 total-recall backfill-embeddings --harness all
 
-# Backup atômico dos stores (.zip via SQLite Backup API) e backup do código no Google Drive
+# Backup atômico dos stores (.zip via SQLite Backup API) e backup do código
 total-recall backup --output "$HOME/Backups/total-recall-backups" --keep 5
 ./scripts/backup_otimizado.sh
 total-recall export <session_id>

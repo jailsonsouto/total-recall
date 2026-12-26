@@ -344,7 +344,7 @@
 
 49. **Diagnóstico de sessão "travada": comando trivial sem tool_result é sinal de stall de transporte, não de carga de trabalho**
     - Sessão `ab393dc5` (apelidada "total-recall-vingador") ficou >1h sem responder; usuário reportou 98% de créditos Fable consumidos
-    - Investigação no JSONL bruto (`~/.claude/projects/.../ab393dc5-*.jsonl`): o último `tool_use` antes do silêncio era `Bash: ls /Users/criacao/.claude/agents/ 2>&1` — comando local trivial, sem I/O em OneDrive, que deveria retornar em milissegundos
+    - Investigação no JSONL bruto (`~/.claude/projects/.../ab393dc5-*.jsonl`): o último `tool_use` antes do silêncio era `Bash: ls /Users/usuario/.claude/agents/ 2>&1` — comando local trivial, sem I/O em OneDrive, que deveria retornar em milissegundos
     - Não houve `tool_result` correspondente antes do gap de ~69 min; a mensagem de interrupção do usuário ("travou?") passou por um mecanismo de fila (`queue-operation: enqueue` → `popAll`) em vez de ser processada na hora
     - A sessão tinha um marcador `bridge-session` (`bridgeSessionId`), sugerindo execução via relay/ponte — stall mais provável é na camada de transporte da ponte, não em processamento pesado ou lentidão do modelo
     - **Lição geral**: quando uma sessão "trava", olhar o JSONL bruto e achar o ÚLTIMO `tool_use` sem `tool_result` correspondente. Se o comando travado é trivial (ex.: `ls` num diretório local), é sinal de falha de transporte/infra, não de carga de trabalho — não adianta esperar mais nem trocar de modelo, é preciso reiniciar a sessão
@@ -539,7 +539,7 @@
    - Mesmo com o auto-compact automático desligado nas configurações do Claude Code (`~/.claude/settings.json`), o hook `PreCompact` intercepta perfeitamente a execução de comandos manuais `/compact`.
    - Isso garante que a memória seja indexada milissegundos antes do descarte do contexto ativo.
 2. **Caminho absoluto no `$PATH` dos hooks**:
-   - Para máxima resiliência contra ambientes com subshells minimalistas sem o `$PATH` do usuário expandido, padronizou-se o uso do path absoluto `/Users/criacao/.local/bin/total-recall index --subagents` nos hooks `SessionStart` e `PreCompact`.
+   - Para máxima resiliência contra ambientes com subshells minimalistas sem o `$PATH` do usuário expandido, padronizou-se o uso do path absoluto `/Users/usuario/.local/bin/total-recall index --subagents` nos hooks `SessionStart` e `PreCompact`.
 
 ## 2026-12-02 — Fast-Path `(file_size, file_mtime)`, Filtro de `journal.jsonl` e Eliminação do Duplo `discover()`
 1. **Latência do `SessionStart` reduzida de 9,17 s para ~0,45 s (17–21× mais rápido)**:
@@ -549,7 +549,7 @@
    - Arquivos `subagents/workflows/wf_*/journal.jsonl` são logs internos de orquestração (0 chunks) que colidiam na PK `session_id = "journal"`, causando reindexação eterna em toda execução.
    - `SessionDiscovery` passa a ignorar exclusivamente `jsonl_path.name == "journal.jsonl"`, preservando integralmente os transcripts `agent-*.jsonl` dentro de `subagents/workflows/`.
 3. **Instalação editable no venv**:
-   - `/Users/criacao/.venvs/total-recall-py312` foi reinstalado com `pip install --no-deps -e /Users/criacao/Desktop/Projetos-IA/total-recall` para que os hooks do Claude Code sempre executem o código versionado do repositório.
+   - `/Users/usuario/.venvs/total-recall-py312` foi reinstalado com `pip install --no-deps -e /Users/usuario/Desktop/Projetos-IA/total-recall` para que os hooks do Claude Code sempre executem o código versionado do repositório.
 
 
 ## 2026-12-07 — OpenSpec `2026-12-07-cross-diversity-highlight-labels`: Diversidade Cross-Harness, Markdown Seguro e Rótulos de Projeto no Antigravity

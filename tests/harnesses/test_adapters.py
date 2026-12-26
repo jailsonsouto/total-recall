@@ -10,7 +10,7 @@ from total_recall_prime.harnesses.codex import CodexAdapter
 
 
 def test_claude_adapter_ignores_journal_and_indexes_append_only(tmp_path):
-    proj = tmp_path / "C--Users-criacao-Desktop-meu-app"
+    proj = tmp_path / "C--Users-usuario-Desktop-meu-app"
     wf = proj / "sess-main-1" / "subagents" / "workflows" / "wf_1"
     wf.mkdir(parents=True)
 
@@ -61,7 +61,7 @@ def test_codex_adapter_handles_windows_cwd_and_turn_aborted(tmp_path):
     rollout = day / "rollout-2026-12-02T10-00-00-11111111-2222-3333-4444-555555555555.jsonl"
     rollout.write_text(
         "\n".join([
-            json.dumps({"type": "session_meta", "payload": {"id": "11111111-2222-3333-4444-555555555555", "cwd": r"C:\Users\criacao\Desktop\vozes-da-comunidade", "timestamp": "2026-12-02T10:00:00Z"}}),
+            json.dumps({"type": "session_meta", "payload": {"id": "11111111-2222-3333-4444-555555555555", "cwd": r"C:\Users\usuario\Desktop\vozes-da-comunidade", "timestamp": "2026-12-02T10:00:00Z"}}),
             json.dumps({"type": "event_msg", "payload": {"type": "task_started", "timestamp": "2026-12-02T10:00:01Z"}}),
             json.dumps({"type": "event_msg", "payload": {"type": "user_message", "message": "Analise o pipeline ASTE"}}),
             json.dumps({"type": "response_item", "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "Decidimos usar `sqlite-vec` no pipeline."}]}}),
@@ -96,7 +96,7 @@ def test_antigravity_adapter_multiroot_dedup_and_windows_tool_path(tmp_path):
                     "type": "PLANNER_RESPONSE",
                     "created_at": "2026-12-02T10:00:05Z",
                     "content": "Resposta limpa",
-                    "tool_calls": [{"name": "read_file", "args": {"Path": r"C:\Users\criacao\Projetos\total-recall-prime"}}],
+                    "tool_calls": [{"name": "read_file", "args": {"Path": r"C:\Users\usuario\Projetos\total-recall-prime"}}],
                 }),
                 json.dumps({"step_index": 2, "type": "TOOL_RESULT", "content": "DUMP GIGANTE QUE DEVE SER IGNORADO"}),
             ]) + "\n",

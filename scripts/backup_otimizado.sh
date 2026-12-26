@@ -2,7 +2,7 @@
 # ==============================================================================
 # backup_otimizado.sh — Backup compactado e otimizado do repositório BASECAMP-MCP-INTEGRACAO
 # ==============================================================================
-# Salva diretamente no Google Drive (pasta de backup)
+# Salva em $HOME/Backups ou no diretório informado
 # ==============================================================================
 
 set -euo pipefail
@@ -78,7 +78,7 @@ if [ ! -d "${DEST_DIR}" ]; then
 fi
 
 FINAL_PATH="${DEST_DIR}/${ZIP_NAME}"
-echo -e "${YELLOW}🚀 Gravando no destino final no Google Drive...${NC}"
+echo -e "${YELLOW}🚀 Gravando no destino final...${NC}"
 mv -f "${TMP_ZIP}" "${FINAL_PATH}"
 rm -rf "${TMP_DIR}"
 
